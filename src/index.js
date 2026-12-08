@@ -15,6 +15,9 @@ export {
   setupKeyboardListener,
 } from "./inputs/index.js";
 
+// Home Assistant (MQTT discovery)
+export { createHaDevice, createHaLink, createFakeConnect } from "./ha/index.js";
+
 // Utilities
 export { formatFloat, clamp, sleep, minutesToMs, getTempStatus } from "./utils/index.js";
 
