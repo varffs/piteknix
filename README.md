@@ -294,6 +294,41 @@ const diurnalGen = createDiurnalGenerator({
 const randomGen = createRandomGenerator({ min: 0, max: 100 });
 ```
 
+## Home Assistant (MQTT)
+
+Announce a device to Home Assistant with MQTT discovery. The library has no MQTT
+dependency: pass `mqtt.connect` on the Pi, or `createFakeConnect()` in tests and in
+virtual mode with no broker.
+
+```javascript
+import mqtt from "mqtt";
+import { createHaDevice, createHaLink, createFakeConnect, isVirtualMode } from "piteknix";
+
+const device = createHaDevice({ id: "polyteknix", name: "Polytunnel", model: "Raspberry Pi Zero" });
+
+const link = createHaLink({
+  url: "mqtt://192.168.1.72",
+  connect: isVirtualMode() ? createFakeConnect({ log: console.log, autoConnect: true }).connect : mqtt.connect,
+  device,
+  getDiscovery: () => [
+    device.sensor({ key: "outdoor_t", name: "Outdoor temperature", deviceClass: "temperature", unit: "°C" }),
+    device.sensor({ key: "tunnel_rh", name: "Tunnel humidity", deviceClass: "humidity", unit: "%" }),
+  ],
+  onConnectionChange: (up) => store.dispatch(brokerUp(up)),
+});
+
+link.publishState({ outdoor_t: 4.26, tunnel_rh: 88.1 }); // → {"outdoor_t":4.3,"tunnel_rh":88.1}
+```
+
+- Availability: `<id>/status` is `online` while connected and `offline` (retained
+  Last Will) when the device drops, so HA shows the entities as unavailable.
+- Every reconnect re-announces discovery; so does HA coming back online.
+- All sensors share one state message on `<id>/state`; a missing or non-finite
+  reading is sent as `null`. Readings are rounded to 0.1.
+- `device.event()` / `device.eventPayload()` for button presses,
+  `device.removal()` to delete an entity, `subscriptions` + `onMessage` for
+  commands from HA.
+
 ## Redux Integration
 
 piteknix is designed for Redux Toolkit with listener middleware:
