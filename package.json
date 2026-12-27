@@ -30,7 +30,6 @@
     "@reduxjs/toolkit": "^2.11.2"
   },
   "optionalDependencies": {
-    "aht20-sensor": "^1.0.0",
     "bme280-sensor": "^0.2.0",
     "i2c-bus": "^5.2.3",
     "oled-font-5x7": "^1.0.0",

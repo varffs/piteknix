@@ -84,7 +84,7 @@ import { createSensor } from "piteknix";
 const sensor = await createSensor({
   type: "ds18b20",
   id: "28-0301a279e8e6",       // Sensor ID (ds18b20)
-  address: 0x76,               // I2C address (bme280)
+  address: 0x76,               // I2C address (aht20, bme280)
   bus: 1,                      // I2C bus number
   calibrationOffset: 1.2,      // Temperature offset
 
@@ -115,7 +115,12 @@ virtual `ds18b20` has no humidity), and an unknown `type` throws in both modes.
 DS18B20 readings are at the sensor's full resolution (0.0625 °C steps at the
 default 12-bit setting), so round for display. A read that fails its CRC rejects
 with `err.code === "ECRC"` rather than returning a number; a missing probe
-rejects with `ENOENT`, and an unreadable file with `EPARSE`. Simulate faults on the laptop with
+rejects with `ENOENT`, and an unreadable file with `EPARSE`.
+
+The AHT20 opens the I2C bus on its first read and holds it until `cleanup()`.
+After any error it closes the bus and the next read starts afresh. Failures
+carry a code: `ECRC` (corrupt frame), `ETIMEDOUT` (stayed busy), `ECAL` (would
+not calibrate), or the bus's own, such as `EREMOTEIO` when it is absent. Simulate faults on the laptop with
 `virtual: { fault: "crc" | "enoent" | "absent" | "stuck85" }`; `sensor.diagnose()`
 classifies each.
 
