@@ -1,5 +1,6 @@
 import { isVirtualMode } from "../env.js";
 import { cjsDefault } from "../utils/cjs.js";
+import { createDs18b20Sensor } from "./ds18b20.js";
 import { createVirtualSensor } from "./virtual.js";
 
 /**
@@ -41,72 +42,6 @@ const createHardwareSensor = async (config) => {
     default:
       throw new Error(`Unknown sensor type: ${type}`);
   }
-};
-
-/**
- * DS18B20 1-Wire temperature sensor
- *
- * Exported for direct use and testing; `driver` injects the ds18b20 module
- * API (`temperature(id, cb)`, `sensors(cb)`) in place of the real import.
- */
-export const createDs18b20Sensor = async ({ id: sensorId, calibrationOffset = 0, driver } = {}) => {
-  const ds18b20 = driver ?? cjsDefault(await import("ds18b20"));
-
-  // The driver signals a failed CRC by "succeeding" with `false`, not with an
-  // error. Passed through, `false + offset` is a number: a noisy line would be
-  // reported as a genuine 0 C reading. Anything that isn't a finite number is
-  // a failed read.
-  const rawRead = () =>
-    new Promise((resolve, reject) => {
-      ds18b20.temperature(sensorId, (err, value) => {
-        if (err) return reject(err);
-        if (typeof value !== "number" || !Number.isFinite(value)) {
-          return reject(Object.assign(new Error("ds18b20 CRC check failed (corrupt read)"), { code: "ECRC" }));
-        }
-        resolve(value);
-      });
-    });
-
-  const listSensors = () =>
-    new Promise((resolve, reject) => {
-      ds18b20.sensors((err, ids) => (err ? reject(err) : resolve(ids)));
-    });
-
-  return {
-    type: "ds18b20",
-
-    async read() {
-      return { temperature: (await rawRead()) + calibrationOffset };
-    },
-
-    async readTemperature() {
-      return (await rawRead()) + calibrationOffset;
-    },
-
-    listSensors,
-
-    async diagnose() {
-      const { classifyDs18b20 } = await import("./diagnose.js");
-      let busDevices = [];
-      try {
-        busDevices = await listSensors();
-      } catch (e) {
-        return { status: "error", detail: `1-wire bus error: ${e.message}`, busDevices: [], targetPresent: false, lastError: { code: e.code ?? null, message: e.message } };
-      }
-      let reading = null;
-      let error = null;
-      try {
-        reading = await rawRead(); // raw: the 85.0 power-on check must not see the offset
-      } catch (e) {
-        error = e;
-      }
-      return classifyDs18b20({ id: sensorId, busDevices, reading, error });
-    },
-
-    async cleanup() {
-      // No cleanup needed for 1-Wire
-    },
-  };
 };
 
 /**
@@ -212,4 +147,5 @@ const createBme280Sensor = async (address = 0x76, bus = 1, calibrationOffset) =>
   };
 };
 
+export { createDs18b20Sensor } from "./ds18b20.js";
 export { createVirtualSensor } from "./virtual.js";
