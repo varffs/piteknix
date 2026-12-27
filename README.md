@@ -112,8 +112,10 @@ await sensor.cleanup();
 A virtual sensor returns exactly the readings its real counterpart does (a
 virtual `ds18b20` has no humidity), and an unknown `type` throws in both modes.
 
-A DS18B20 read that fails its CRC rejects with `err.code === "ECRC"` rather
-than returning a number. Simulate faults on the laptop with
+DS18B20 readings are at the sensor's full resolution (0.0625 °C steps at the
+default 12-bit setting), so round for display. A read that fails its CRC rejects
+with `err.code === "ECRC"` rather than returning a number; a missing probe
+rejects with `ENOENT`, and an unreadable file with `EPARSE`. Simulate faults on the laptop with
 `virtual: { fault: "crc" | "enoent" | "absent" | "stuck85" }`; `sensor.diagnose()`
 classifies each.
 
